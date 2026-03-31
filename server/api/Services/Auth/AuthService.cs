@@ -1,0 +1,106 @@
+using System;
+using System.Security.Claims;
+using System.Text;
+using api.Data;
+using api.Dtos.Auth;
+using api.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
+using api.Dtos;
+
+namespace api.Services.Auth;
+
+public class AuthService(AppDbContext dbContext, IConfiguration _configuration) : IAuthService
+{
+    public Task<List<AuthResponseDto>> AuthResponseAsync()
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<LoginDto> LoginAsync()
+    {
+        throw new NotImplementedException();
+    }
+
+    public async Task<AuthResponseDto> RegisterUserAsync(RegisterDto register)
+    {
+        var hashedPassword = new PasswordHasher<User>().HashPassword(null!, register.Password);
+        var newUser = new User
+        {
+            Email = register.Email,
+            PasswordHash = hashedPassword,
+            FirstName = register.FirstName,
+            LastName = register.LastName,
+        };
+        dbContext.Add(newUser);
+        await dbContext.SaveChangesAsync();
+
+        var refreshToken = await GenerateRefreshToken(newUser);
+        return new AuthResponseDto
+        {
+            AccessToken = GenerateAccessToken(newUser),
+            RefreshToken = refreshToken,
+            User = new UserDto
+            {
+                Id = newUser.Id,
+                FirstName = newUser.FirstName,
+                LastName = newUser.LastName,
+                Email = newUser.Email,
+                Role = newUser.Role.ToString(),
+                CreatedAt = newUser.CreatedAt,
+            }
+        };
+    }
+
+    public Task<AuthResponseDto> LoginAsync(LoginDto login)
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<AuthResponseDto> RefreshTokenAsync(string refreshToken)
+    {
+        throw new NotImplementedException();
+    }
+
+    public string GenerateAccessToken(User user)
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(ClaimTypes.Role, user.Role.ToString()),
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["JwtSettings:SecretKey"]!));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _configuration["JwtSettings:Issuer"],
+            audience: _configuration["JwtSettings:Audience"],
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(15),
+            signingCredentials: creds
+        );
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+
+    public async Task<string> GenerateRefreshToken(User user)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+        var refreshToken = new RefreshToken
+        {
+            UserId = user.Id,
+            Token = token,
+            ExpiresAt = DateTime.UtcNow.AddDays(7)
+        };
+
+        dbContext.RefreshTokens.Add(refreshToken);
+        await dbContext.SaveChangesAsync();
+
+        return token;
+    }
+}

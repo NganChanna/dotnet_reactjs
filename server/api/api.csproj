@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.5" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.5">
@@ -23,9 +24,15 @@
 
   <ItemGroup>
     <Folder Include="Controllers/" />
+    <Folder Include="Controllers/Auth/" />
     <Folder Include="Data/" />
-    <Folder Include="Dtos/" />
+    <Folder Include="Dtos/Auth/" />
+    <Folder Include="Dtos/Blogs/" />
+    <Folder Include="Dtos/Comments/" />
+    <Folder Include="Dtos/Posts/" />
+    <Folder Include="Dtos/RefreshToken/" />
     <Folder Include="Services/" />
+    <Folder Include="Services/Auth/" />
   </ItemGroup>
 
 </Project>
