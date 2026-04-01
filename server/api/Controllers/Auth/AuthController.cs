@@ -15,8 +15,46 @@ namespace api.Controllers.Auth
         [HttpPost("register")]
         public async Task<ActionResult<AuthResponseDto>> RegisterUser(RegisterDto registerUser)
         {
-            var registerNewUser = await service.RegisterUserAsync(registerUser);
-            return CreatedAtAction(nameof(RegisterUser), registerNewUser);
+            try
+            {
+                var registerNewUser = await service.RegisterUserAsync(registerUser);
+                return CreatedAtAction(nameof(RegisterUser), registerNewUser);
+            }
+            catch(InvalidOperationException ex)
+            {
+               return Conflict(new { message = ex.Message});
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new { message = "Something went wrong."});
+            }
+        }
+
+        [HttpPost("login")]
+        public async Task<ActionResult<AuthResponseDto>> LoginUser(LoginDto loginUser)
+        {
+            try
+            {
+                var login = await service.LoginAsync(loginUser);
+                return Ok(login);
+            }
+            catch(UnauthorizedAccessException)
+            {
+                return Unauthorized(new { message = "Invalid email or Password"});   
+            }
+        }
+
+        [HttpPost("refresh-token")]
+        public async Task<ActionResult<AuthResponseDto>> RefreshToken(RefreshTokenRequestDto request)
+        {
+            try
+            {
+                var result = await service.RefreshTokenAsync(request.RefreshToken!);
+                return Ok(result);
+            }catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message});
+            }
         }
     }
 }

@@ -9,19 +9,35 @@ using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using api.Dtos;
+using Microsoft.EntityFrameworkCore;
 
 namespace api.Services.Auth;
 
 public class AuthService(AppDbContext dbContext, IConfiguration _configuration) : IAuthService
 {
-    public Task<List<AuthResponseDto>> AuthResponseAsync()
+    public async Task<AuthResponseDto> LoginAsync(LoginDto login)
     {
-        throw new NotImplementedException();
-    }
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == login.Email) ?? throw new UnauthorizedAccessException("Invalid email or Password.");
 
-    public Task<LoginDto> LoginAsync()
-    {
-        throw new NotImplementedException();
+        var hasher = new PasswordHasher<User>();
+        var result = hasher.VerifyHashedPassword(user, user.PasswordHash, login.Password);
+
+        if (result == PasswordVerificationResult.Failed) throw new UnauthorizedAccessException("Invalid email or Password.");
+        return new AuthResponseDto
+        {
+            AccessToken = GenerateAccessToken(user),
+            RefreshToken = await GenerateRefreshToken(user),
+            User = new UserDto
+            {
+                Id = user.Id,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = user.Email,
+                ImageUrl = user.ImageUrl,
+                Role = user.Role.ToString(),
+                CreatedAt = user.CreatedAt,
+            }
+        };
     }
 
     public async Task<AuthResponseDto> RegisterUserAsync(RegisterDto register)
@@ -47,6 +63,7 @@ public class AuthService(AppDbContext dbContext, IConfiguration _configuration) 
                 Id = newUser.Id,
                 FirstName = newUser.FirstName,
                 LastName = newUser.LastName,
+                PasswordHash = hashedPassword,
                 Email = newUser.Email,
                 Role = newUser.Role.ToString(),
                 CreatedAt = newUser.CreatedAt,
@@ -54,14 +71,36 @@ public class AuthService(AppDbContext dbContext, IConfiguration _configuration) 
         };
     }
 
-    public Task<AuthResponseDto> LoginAsync(LoginDto login)
+    public async Task<AuthResponseDto> RefreshTokenAsync(string refreshToken)
     {
-        throw new NotImplementedException();
-    }
+        var storedToken = await dbContext.RefreshTokens.Include(rt => rt.User)
+        .FirstOrDefaultAsync(rt => rt.Token == refreshToken) ?? throw new UnauthorizedAccessException("Invalid refresh token.");
 
-    public Task<AuthResponseDto> RefreshTokenAsync(string refreshToken)
-    {
-        throw new NotImplementedException();
+        if (storedToken.ExpiresAt <= DateTime.UtcNow || storedToken.RevokedAt is not null) throw new UnauthorizedAccessException("Refresh token is expired or revoked.");
+
+        var user = storedToken.User;
+        var newRefreshToken = await GenerateRefreshToken(user);
+
+        storedToken.RevokedAt = DateTime.UtcNow;
+        storedToken.ReplacedByToken = newRefreshToken;
+
+        await dbContext.SaveChangesAsync();
+
+        return new AuthResponseDto
+        {
+            AccessToken = GenerateAccessToken(user),
+            RefreshToken = newRefreshToken,
+            User = new UserDto
+            {
+                Id = user.Id,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = user.Email,
+                ImageUrl = user.ImageUrl,
+                Role = user.Role.ToString(),
+                CreatedAt = user.CreatedAt
+            }
+        };
     }
 
     public string GenerateAccessToken(User user)
