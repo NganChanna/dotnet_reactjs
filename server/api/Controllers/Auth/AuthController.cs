@@ -56,5 +56,23 @@ namespace api.Controllers.Auth
                 return Unauthorized(new { message = ex.Message});
             }
         }
+
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout(RefreshTokenRequestLogout request)
+        {
+            try
+            {
+                await service.LogoutAsync(request.RefreshToken!);
+                return NoContent();
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message});
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new { message = "Something went wrong."});
+            }
+        }
     }
 }

@@ -142,4 +142,15 @@ public class AuthService(AppDbContext dbContext, IConfiguration _configuration) 
 
         return token;
     }
+
+    public async Task LogoutAsync(string refreshToken)
+    {
+        var storedToken = await dbContext.RefreshTokens.FirstOrDefaultAsync(rt => rt.Token == refreshToken) ?? throw new UnauthorizedAccessException("Invalid refresh token.");
+
+        if (storedToken.RevokedAt is not null) return;
+
+        storedToken.RevokedAt = DateTime.UtcNow;
+
+        await dbContext.SaveChangesAsync();
+    }
 }
